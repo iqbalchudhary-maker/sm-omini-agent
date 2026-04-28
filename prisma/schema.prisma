@@ -1,0 +1,31 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+model Audit {
+  id            String   @id @default(uuid())
+  url           String
+  niche         String
+  
+  // Visual Evidence
+  screenshotUrl String?  // Store link to the website's screenshot
+  
+  // Analysis Data
+  report        Json     // Store JSON: { seo: {}, ux: {}, competitors: {}, automation: {} }
+  
+  // Lead Tracking (CEO's Data Asset)
+  clientEmail   String?  
+  clientPhone   String?  
+  status        String   @default("pending") // Status: pending, contacted, closed
+  
+  // Meta Info
+  country       String?  // Detect using User IP
+  createdAt     DateTime @default(now())
+}
