@@ -1,102 +1,90 @@
-import { NextResponse } from 'next/server';
-import axios from 'axios';
-import * as cheerio from 'cheerio';
-import { prisma } from '@/lib/prisma';
-import { generateOmniAgentReport } from '@/lib/gemini';
+import { NextResponse } from "next/server";
+import axios from "axios";
+import * as cheerio from "cheerio";
+import { prisma } from "@/lib/prisma";
+import { generateOmniAgentReport } from "@/lib/gemini";
 
-// 5 minutes timeout (Vercel Pro ke liye best hai)
-export const maxDuration = 300; 
-export const dynamic = 'force-dynamic';
-
-// Helper function to add delay between retries
-const delay = (ms: number) => new Promise(res => setTimeout(res, ms));
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
     const { url } = await req.json();
-    if (!url) return NextResponse.json({ error: "URL is required" }, { status: 400 });
 
-    console.log(`🚀 AI Agent starting analysis for: ${url}`);
+    if (!url) {
+      return NextResponse.json({ error: "URL is required" }, { status: 400 });
+    }
 
-    let uiData = { title: "N/A", metaDesc: "N/A" };
+    console.log("🚀 SM-OmniAgent: Scanning Target ->", url);
+
+    // 📦 1. SCRAPING DATA (Improved)
+    let uiData = { title: "", metaDesc: "" };
     let seoData = { bodySample: "" };
 
-    // --- 1. ENHANCED SCRAPING LOGIC ---
     try {
-      const response = await axios.get(url, { 
-        timeout: 20000, // 20 seconds for scraping
-        headers: { 
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-          'Accept-Language': 'en-US,en;q=0.5',
-          'Referer': 'https://www.google.com/'
-        }
+      const res = await axios.get(url, {
+        timeout: 15000,
+        headers: { "User-Agent": "SM-OmniAgent/2.0 (Expert AI Auditor)" },
       });
 
-      const $ = cheerio.load(response.data);
-      
+      const $ = cheerio.load(res.data);
       uiData = {
-        title: $('title').text().trim() || "No Title Found",
-        metaDesc: $('meta[name="description"]').attr('content')?.trim() || "No Description Found"
+        title: $("title").text().trim() || "No Title Detected",
+        metaDesc: $('meta[name="description"]').attr("content") || "No Description Found",
       };
 
-      // Sirf relevant text uthayein, scripts aur styles ko nikal kar
-      $('script, style, nav, footer').remove();
-      const cleanText = $('body').text().replace(/\s+/g, ' ').trim();
-      seoData = { bodySample: cleanText.slice(0, 2000) }; // Limit barha di hai 2000 tak
-
-      console.log("✅ Scraping successful");
-    } catch (e: any) {
-      console.warn(`⚠️ Scraping failed: ${e.message}. Continuing with limited data.`);
-      // Agar scraping bilkul fail ho jaye to URL se title nikalne ki koshish karein
-      uiData.title = url.split('/')[2] || "Unknown Site";
+      $("script,style,nav,footer,iframe,noscript").remove(); // Clean junk
+      seoData.bodySample = $("body").text().replace(/\s+/g, " ").trim().slice(0, 2500);
+      
+    } catch (err) {
+      console.warn("⚠️ Scraping limited for:", url);
+      uiData.title = new URL(url).hostname;
     }
 
-    // --- 2. AI ANALYSIS CALL ---
-    const aiResponse = await generateOmniAgentReport({ url, uiData, seoData });
+    // 🤖 2. AI INTELLIGENCE CALL
+    const aiResponse = await generateOmniAgentReport(
+      JSON.stringify({ url, uiData, seoData })
+    );
 
-    if (!aiResponse.success) {
-      throw new Error(aiResponse.error || "AI Generation failed");
+    if (!aiResponse?.success || !aiResponse.data) {
+      throw new Error("AI Reasoning Engine failed to generate data");
     }
 
-    const responseText = aiResponse.data || ""; 
+    const reportData = aiResponse.data;
 
-    // --- 3. ROBUST JSON PARSING ---
-    let parsedReport;
+    // 💾 3. DATABASE PERSISTENCE (With Safety Guard)
+    let savedEntry = null;
     try {
-      // AI aksar markdown ke baghair bhi text bhej sakta hai, uska hal:
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      const cleanJson = jsonMatch ? jsonMatch[0] : responseText;
-      parsedReport = JSON.parse(cleanJson);
-    } catch (e) {
-      console.error("❌ JSON Parse Error. AI Response was:", responseText);
-      parsedReport = {
-        business_card: { name: uiData.title, industry: "General Business" },
-        chat_message: responseText,
-        status: "partial_analysis"
-      };
+      // Prisma call ko separate try-catch mein rakha hai
+      // Taake agar DB connect na bhi ho, report user ko mil jaye
+      savedEntry = await prisma.audit.create({
+        data: {
+          url,
+          niche: reportData?.business_card?.business_nature || "General Enterprise",
+          report: reportData, // Store the full object
+          status: "completed",
+        },
+      });
+    } catch (dbError) {
+      console.error("❌ Database Save Failed (Neon Connection Issue):", dbError);
+      // We don't throw error here so the user still gets the report
     }
 
-    // --- 4. SAVE TO DATABASE ---
-    const savedAudit = await prisma.audit.create({
-      data: {
-        url,
-        niche: parsedReport.business_card?.industry || "Business Analysis",
-        report: parsedReport,
-        status: "completed"
-      }
-    });
-
-    return NextResponse.json(savedAudit);
+    // 🚀 4. FINAL RESPONSE (Structure matches your Frontend)
+    // Agar database save hua to 'savedEntry' bhejein, warna direct model data
+    const finalData = savedEntry ? savedEntry : { report: reportData, status: "completed", url };
+    
+    return NextResponse.json(finalData);
 
   } catch (error: any) {
-    console.error("🔴 Critical Route Error:", error);
-
-    return NextResponse.json({
-      error: "Technical glitch in analysis.",
-      message: error.message || "Something went wrong",
-      whatsapp: "https://wa.me/923010637955",
-      contact_text: "Contact SM Tech for Manual Audit"
-    }, { status: 500 });
+    console.error("❌ SM-OmniAgent Fatal Error:", error);
+    return NextResponse.json(
+      {
+        error: "Intelligence Analysis Interrupted",
+        message: error.message || "Unknown anomaly detected",
+        whatsapp: "https://wa.me/923010637955",
+      },
+      { status: 500 }
+    );
   }
 }

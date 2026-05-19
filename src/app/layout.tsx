@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/Navbar";
 
 const inter = Inter({ subsets: ["latin"] });
 
@@ -66,7 +65,7 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
       </head>
       <body className={`${inter.className} bg-slate-50 text-slate-900 antialiased`}>
-        <Navbar />
+        {/* NAVBAR REMOVED FROM HERE SUCCESSFULLY */}
         {children}
       </body>
     </html>

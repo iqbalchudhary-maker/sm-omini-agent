@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
-import { Zap, Globe, Loader2, ShieldCheck, Cpu, BarChart3 } from "lucide-react";
+import { Zap, Globe, Loader2, ShieldCheck, BarChart3 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import Navbar from "@/components/Navbar"; 
 import AuditReport from "@/components/AuditReport";
 import ChatWidget from "@/components/ChatWidget";
 import Footer from "@/components/Footer";
@@ -9,8 +10,13 @@ import Footer from "@/components/Footer";
 export default function Home() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<any>(null);
   const [error, setError] = useState("");
+  
+  // TRANSLATION & DATA STATES
+  const [rawOriginalData, setRawOriginalData] = useState<any>(null); 
+  const [data, setData] = useState<any>(null); 
+  const [lang, setLang] = useState<string>("en");
+  const [isTranslating, setIsTranslating] = useState<boolean>(false);
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -19,6 +25,8 @@ export default function Home() {
     setLoading(true);
     setError("");
     setData(null);
+    setRawOriginalData(null);
+    setLang("en"); 
 
     let finalUrl = url.trim();
     if (!/^https?:\/\//i.test(finalUrl)) {
@@ -33,7 +41,8 @@ export default function Home() {
       });
       const result = await response.json();
       if (response.ok) {
-        setData(result);
+        setRawOriginalData(result); 
+        setData(result); 
       } else {
         setError(result.error || "Analysis failed. Please check the URL.");
       }
@@ -44,8 +53,52 @@ export default function Home() {
     }
   };
 
+  // GLOBAL PIPELINE: TRANSLATION LOGIC
+  const handleGlobalTranslate = async (targetLang: string) => {
+    if (!rawOriginalData) return;
+    
+    if (targetLang === "en") {
+      setLang("en");
+      setData(rawOriginalData);
+      return;
+    }
+
+    setIsTranslating(true);
+    setLang(targetLang);
+
+    try {
+      const response = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          report: rawOriginalData, 
+          targetLanguage: targetLang 
+        }),
+      });
+
+      if (!response.ok) throw new Error("Translation system failed");
+      
+      const result = await response.json();
+      if (result.report) {
+        setData(result.report); 
+      }
+    } catch (err) {
+      console.error("Translation engine error:", err);
+      setError("Translation processing failed. Keeping original text.");
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
   return (
     <div className="flex flex-col min-h-screen">
+      {/* PERFECTLY PLUGGED ONCE WITH TRANSLATION CONTROLS */}
+      <Navbar 
+        lang={lang} 
+        isTranslating={isTranslating} 
+        onTranslateChange={handleGlobalTranslate} 
+      />
+
       <main className="grow bg-[#fafafa] relative overflow-hidden">
         {/* Background Decorative Elements */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-125 bg-linear-to-r from-blue-50/50 to-transparent -z-10" />
@@ -158,25 +211,21 @@ export default function Home() {
                 className="w-full max-w-7xl mx-auto px-4 py-10"
               >
                 <div className="text-center mb-12 flex flex-col items-center">
-  {/* Modern Badge-Style Heading */}
-  <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-50/50 border border-blue-100 rounded-full mb-4 shadow-sm group hover:border-blue-300 transition-colors duration-300">
-    <div className="relative flex h-2 w-2">
-      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
-      <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
-    </div>
-    <h3 className="text-blue-600 text-[10px] font-black uppercase tracking-[0.3em]">
-      SM Technology AI Engine
-    </h3>
-  </div>
+                  <div className="inline-flex items-center gap-2 px-3 py-1 bg-blue-50/50 border border-blue-100 rounded-full mb-4 shadow-sm group hover:border-blue-300 transition-colors duration-300">
+                    <div className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600"></span>
+                    </div>
+                    <h3 className="text-blue-600 text-[10px] font-black uppercase tracking-[0.3em]">
+                      SM Technology AI Engine
+                    </h3>
+                  </div>
 
-  {/* Main Call-to-Action Text */}
-  <p className="text-slate-900 text-3xl font-extrabold tracking-tight italic">
-    Check what's <span className="text-transparent bg-clip-text bg-linear-to-r from-blue-600 to-indigo-600">missing</span>
-  </p>
-  
-  {/* Small decorative line for professional touch */}
-  <div className="h-1 w-12 bg-blue-600 rounded-full mt-4 opacity-20" />
-</div>
+                  <p className="text-slate-900 text-3xl font-extrabold tracking-tight italic">
+                    Check what's <span className="text-transparent bg-clip-text bg-linear-to-r from-blue-600 to-indigo-600">missing</span>
+                  </p>
+                  <div className="h-1 w-12 bg-blue-600 rounded-full mt-4 opacity-20" />
+                </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                   {/* Security Scan Card */}

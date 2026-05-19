@@ -1,78 +1,67 @@
+// src/lib/gemini.ts
 import Groq from "groq-sdk";
 
-// Groq client initialize
-const groq = new Groq({
-  apiKey: process.env.GROQ_API_KEY,
-});
+const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
-export const OMNI_AGENT_PROMPT = `
-Analyze the website data and generate a professional, high-conversion JSON audit report.
-Tone: Expert, Strategic, and Alarming. Use colorful metaphors and Bold (**) key phrases.
-
-STRICT EXTRACTION RULES:
-1. BUSINESS NAME: Look ONLY at the provided Scraped Data. Extract the EXACT title from the <title> tag or <h1>. Do NOT guess the name or use similar industry names (e.g., If the site is Uswa College, do NOT call it Usman Institute).
-2. BUSINESS NATURE: Identify the specific niche (e.g., Educational Institute, Real Estate, E-commerce).
-
-YOUR MISSION:
-1. SEO: Act as a Senior SEO Engineer. Identify current keywords from the data. Suggest high-volume, industry-specific keywords in a bolded sequence.
-2. UI/UX: Critique the color scheme and design flow. Explain how visual gaps are hurting their brand trust.
-3. Automation: Detect if any AI Chatbots or Automation tools are currently used. If not, explain why "Manual Operations" is a death sentence.
-4. Competition: Mention how top rivals are using AI agents to steal their market share.
-
-STRICT JSON STRUCTURE:
-{
-  "business_card": {
-    "name": "Extract EXACT Business Name from Metadata",
-    "business_nature": "Precise Nature of Business (Niche)",
-    "contact": "Found Phone/Email",
-    "location": "Actual Physical Address found in data or 'Global/Virtual Operations'"
-  },
-  "niche_analysis": "Deep dive into market positioning and revenue leak points.",
-  "seo_audit": {
-    "detected_tags": "Act as a Digital X-Ray. Directly quote the ACTUAL Title and Meta Tags found. If weak, call it a 'Blind Spot'.",
-    "suggested_tags": "Provide a sequence of **Bolded**, High-Ranking Keywords specific to their niche",
-    "growth_forecast": "Explain in English how SEO will transform the site into a 24/7 lead-generation machine.",
-    "action_plan": "Technical SEO roadmap (Speed, Schema, Mobile Optimization)"
-  },
-  "design_automation": "Critique color combinations and user trust factors. Use non-coder friendly language.",
-  "automation_exclusive": {
-    "status_check": "Detailed analysis of current AI usage",
-    "required_tools": "Specific AI Agents tailored to their industry",
-    "competitor_edge": "How leaders use automation to dominate",
-    "roi_forecast": "Quantify hours saved and % profit surge"
-  },
-  "competitor_spy": "Act as a Corporate Spy. Mention 2-3 top REAL competitors based on the industry (e.g., if it's a college, mention top local rivals). State: '[Competitor Name] is already using AI to capture your leads.' Warn them: 'The market is shifting to 24/7 automated responses. If you continue with manual operations, your business will become a digital dinosaur within 12 months. Adapt or go extinct.'",  "chat_message": "Greetings! I am SM-OmniAgent. I have conducted a surgical scan of [Insert Business Name]. While your hard work is evident, your digital infrastructure is currently a 'leaking bucket'. To stop losing revenue, contact SM Tech AI Solutions: https://wa.me/923010637955."
-}
-`;
-
-export async function generateOmniAgentReport({ url, uiData, seoData }: any) {
+export async function runOmniAgent(scrapedDataString: string) {
   try {
-    const finalPrompt = `${OMNI_AGENT_PROMPT} \n 
-    WEBSITE URL: ${url} \n 
-    SCRAPED UI DATA: ${JSON.stringify(uiData)} \n 
-    SCRAPED SEO/BODY DATA: ${JSON.stringify(seoData)}`;
-    
-    const chatCompletion = await groq.chat.completions.create({
-      messages: [
-        {
-          role: "system",
-          content: `You are SM-OmniAgent. You MUST extract the Business Name and Location exactly as found in the scraped data. Never hallucinate names. Always output valid JSON.`
+    const scraped = JSON.parse(scrapedDataString);
+
+    const prompt = `
+      You are an elite, sharp, and highly technical AI Business Auditor & Automation Architect at SM Technology. 
+      Your job is to run a brutal, conversion-focused audit on the target entity using ONLY the verified scraped data provided below.
+
+      [TARGET ENTITY RAW DATA]:
+      - Core URL: ${scraped.url || "Not provided/hidden"}
+      - Metadata Title: ${scraped.uiData?.title || "MISSING (Critical SEO Flaw)"}
+      - Metadata Description: ${scraped.uiData?.metaDesc || "MISSING (Critical CTR & SEO Flaw)"}
+      - UI Content Sample: """${scraped.seoData?.bodySample || "No visible text sample extracted"}"""
+
+      CRITICAL SYSTEM INSTRUCTIONS:
+      1. Write massive, deeply analytical, and highly detailed descriptions for every field. Avoid vague or short summaries.
+      2. If metadata is missing or sub-optimal, relentlessly point out how it destroys conversion rates.
+      3. Never mention generic platform names like Make.com, Zapier, or Retool. Instead, explicitly position every automation system as a custom build by SM Technology.
+
+      Generate a high-end strategic audit strictly matching the following JSON structure. Ensure every single key contains rich data.
+
+      STRICT JSON STRUCTURE:
+      "business_card": {
+  "name": "Extract real company name or target entity signature",
+  "business_nature": "Provide a precise, high-level summary of their business niche (strictly maximum 2 to 3 sentences or lines)",
+  "location": "Extract country"
+}
+        "seo_audit": {
+          "detected_tags": "Write an exhaustive critique analyzing their Meta Title and Meta Description length, optimization gaps, and technical setup flaws based on the scraped data.",
+          "suggested_tags": "Provide 5 highly strategic, long-tail target keywords specifically suited for this business to dominate search rankings.",
+          "growth_forecast": "Provide an aggressive but precise traffic and visibility percentage growth projection (e.g., +20% in 90 days) alongside a detailed tactical reason why."
         },
-        {
-          role: "user",
-          content: finalPrompt,
+        "design_automation": "Write a master-class professional architectural critique evaluating their visual hierarchy, UI layout, mobile responsive flaws, and conversion rate optimizations.",
+        "automation_exclusive": {
+          "status_check": "Provide a thorough technical evaluation of their current operational workflow gaps and manual task bottlenecks.",
+          "required_tools": "Propose 3 custom-engineered AI systems. You must strictly append this text to each tool description: '(Note: SM Tech team will custom-build and deliver this tool for you using Next.js, React, cutting-edge LLMs, and LangGraph for advanced multi-step reasoning).'",
+          "roi_forecast": "Calculate a highly realistic, precise 12-month operational and financial ROI estimate explaining exact resource and budget savings."
         },
-      ],
+        "competitor_spy": "Conduct a sharp, multi-dimensional market positioning strategy. Compare this business data with industry titans, outlining 1 hidden edge and 1 massive digital disadvantage they have.",
+        "vulnerability_message": "Isolate 1 extreme, high-risk 'Revenue Leakage' vulnerability found in their setup. Explain exactly how this vulnerability hurts their bottom line and why delaying custom SM Tech systems compounds this threat daily."
+      }
+    `;
+
+    const completion = await groq.chat.completions.create({
+      messages: [{ role: "system", content: prompt }],
       model: "llama-3.3-70b-versatile",
-      temperature: 0.4, // Temperature kam kiya hai taake agent 'guess' na kare aur accurate rahe
-      max_tokens: 4096,
-      response_format: { type: "json_object" }
+      response_format: { type: "json_object" },
     });
 
-    const response = chatCompletion.choices[0]?.message?.content || "";
-    return { success: true, data: response };
-  } catch (error: any) {
-    console.error("Groq Library Error:", error);
-    return { success: false, error: error.message };
-  };
+    const result = JSON.parse(completion.choices[0]?.message?.content || "{}");
+
+    return {
+      success: true,
+      data: result,
+    };
+  } catch (error) {
+    console.error("AI Report Error:", error);
+    return { success: false, data: null };
+  }
 }
+
+export { runOmniAgent as generateOmniAgentReport };

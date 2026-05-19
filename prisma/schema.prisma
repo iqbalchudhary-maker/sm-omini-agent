@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,24 +7,32 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-
 model Audit {
   id            String   @id @default(uuid())
   url           String
   niche         String
   
   // Visual Evidence
-  screenshotUrl String?  // Store link to the website's screenshot
+  screenshotUrl String?  
   
   // Analysis Data
-  report        Json     // Store JSON: { seo: {}, ux: {}, competitors: {}, automation: {} }
+  report        Json     
   
   // Lead Tracking (CEO's Data Asset)
   clientEmail   String?  
   clientPhone   String?  
-  status        String   @default("pending") // Status: pending, contacted, closed
+  status        String   @default("pending") 
   
   // Meta Info
-  country       String?  // Detect using User IP
+  country       String?  
   createdAt     DateTime @default(now())
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String
+  message   String
+  role      String
+  intent    String?   // future AI use
+  createdAt DateTime @default(now())
 }
